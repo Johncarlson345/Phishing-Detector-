@@ -159,7 +159,7 @@ Then:
 
 The feature logic lives in `backend/feature_extraction.py`, so training and inference compute features the same way. After retraining, save the pipeline as `backend/phishing_pipeline.pkl`, rebuild the Docker image, push it to ECR, and update the Lambda to use the new image.
 
-The experiments are in `notebooks/`, with one notebook per algorithm tried (Naive Bayes, Linear SVC, Random Forest, XGBoost) and one for feature extraction.
+The experiments are in `notebooks/`, with one notebook per algorithm tried (Naive Bayes, Linear SVC, Random Forest, XGBoost) and one for feature extraction. The notebooks also contain all of the important information regarding precision, accuracy, etc.
 
 ## Limitations
 
