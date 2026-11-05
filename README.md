@@ -2,12 +2,12 @@
 
 A web app that takes a URL and predicts whether it is phishing or legitimate, using a machine learning model that looks only at the URL string itself. No page fetching and no reference databases are needed, so a prediction comes back quickly and safely without ever visiting the link.
 
-**Live demo:** <link>
+**Live demo:** <add link here>
 
 ## How it works
 
 ```
-React frontend
+React frontend (Vite)
       |
 API Gateway
       |
@@ -16,7 +16,7 @@ AWS Lambda (Docker container)
       |-- feature_extraction.py: raw URL -> numeric features
       |-- XGBoost pipeline (.pkl): features -> probability
       |
-JSON response: label, confidence, tier
+JSON response: prediction, confidence, tier
 ```
 
 1. The user submits a URL in the React frontend.
@@ -57,50 +57,107 @@ The app does not force a verdict when the model is unsure:
 - **Model:** Python, pandas, scikit-learn, XGBoost
 - **Backend:** AWS Lambda (Docker image via ECR), API Gateway
 - **Database:** PostgreSQL on Neon, used as a prediction cache
-- **Frontend:** React
+- **Frontend:** React 19, Vite
 
 ## Project structure
 
 ```
-<repo-root>/
-  frontend/              React app
+phish-detector/
+  Front-End/
+    react-app/           React app (Vite)
   backend/
+    lambda_function.py   Lambda handler: cache check, prediction, tiering
     feature_extraction.py
-    handler.py
+    phishing_pipeline.pkl
+    requirements.txt
     Dockerfile
     schema.sql
-  notebooks/             training and experiments
-  model/                 saved pipeline artifact
 ```
+
+## Prerequisites
+
+- Docker
+- Node.js (a current LTS release)
+- `psql` or another way to run a SQL file against Postgres
+- A Neon Postgres database (host, database name, user, and password)
+- For deployment: an AWS account and the AWS CLI
 
 ## Running locally
 
-Set up the database cache:
+The backend reads its database settings from environment variables. Create `backend/.env`:
 
 ```
-psql "$DATABASE_URL" -f backend/schema.sql
+DB_HOST=your-neon-host
+DB_NAME=your-database-name
+DB_USER=your-user
+DB_PASSWORD=your-password
 ```
 
-Build and run the Lambda image:
+The Dockerfile copies the whole backend folder into the image, so add `.env` to both `.gitignore` and `.dockerignore` to keep the password out of your repo and your image.
+
+Create the cache table once by running `backend/schema.sql` against your Neon database, either in Neon's SQL editor or with:
 
 ```
-docker build -t phishing-detector backend/
-docker run -p 9000:8080 -e DATABASE_URL="$DATABASE_URL" phishing-detector
+psql "your-neon-connection-string" -f backend/schema.sql
 ```
 
-Send a test request:
+Build and start the backend:
 
 ```
-curl -X POST "http://localhost:9000/2015-03-31/functions/function/invocations" -d '{"url": "https://example.com"}'
+cd backend
+docker build -t phishing-detector .
+docker run -p 9000:8080 --env-file .env phishing-detector
 ```
 
-Run the frontend:
+Send a test request from a second terminal:
 
 ```
-cd frontend
+curl -X POST "http://localhost:9000/2015-03-31/functions/function/invocations" -d '{"body": "{\"url\": \"https://example.com\"}"}'
+```
+
+The function returns an API Gateway style response whose body looks like this, where `prediction` is `Legitimate`, `Phishing`, or `Undetermined`, and `tier` is `high`, `moderate`, or `low`:
+
+```
+{"prediction": "Legitimate", "confidence": 0.97, "tier": "high"}
+```
+
+Start the frontend from another terminal:
+
+```
+cd Front-End/react-app
 npm install
-npm start
+npm run dev
 ```
+
+Vite prints a local address, usually `http://localhost:5173`. The frontend needs to know where the API lives. Create `Front-End/react-app/.env` with:
+
+```
+VITE_API_URL=your-api-gateway-url
+```
+
+The local Docker container does not send CORS headers, so a browser page cannot call it directly. Use curl to test the local container, and run the frontend against the deployed API Gateway endpoint.
+
+## Deploying
+
+Push the image to ECR:
+
+```
+aws ecr create-repository --repository-name phishing-detector
+aws ecr get-login-password --region <region> | docker login --username AWS --password-stdin <account-id>.dkr.ecr.<region>.amazonaws.com
+docker tag phishing-detector:latest <account-id>.dkr.ecr.<region>.amazonaws.com/phishing-detector:latest
+docker push <account-id>.dkr.ecr.<region>.amazonaws.com/phishing-detector:latest
+```
+
+Then:
+
+1. Create or update the Lambda function from that image.
+2. Set `DB_HOST`, `DB_NAME`, `DB_USER`, and `DB_PASSWORD` as environment variables on the function.
+3. Put an API Gateway endpoint in front of it with CORS enabled for the frontend's origin.
+4. Build the frontend with `npm run build` inside `Front-End/react-app` and host the `dist/` folder wherever you like.
+
+## Retraining the model
+
+The feature logic lives in `backend/feature_extraction.py`, so training and inference compute features the same way. After retraining, save the pipeline as `backend/phishing_pipeline.pkl`, rebuild the Docker image, push it to ECR, and update the Lambda to use the new image.
 
 ## Limitations
 
@@ -108,3 +165,8 @@ npm start
 - Features come from the URL string alone. This keeps predictions fast and safe, but it cannot catch a phishing page hosted on a clean-looking URL.
 - A few features (token count, TLD popularity, suspicious file extension) approximate the original dataset's formulas, because the exact definitions were not documented.
 
+## Future work
+
+- Broaden the legitimate class with URLs from more varied sources
+- Add a feedback button so users can report wrong predictions
+- Add rate limiting and cache expiry
