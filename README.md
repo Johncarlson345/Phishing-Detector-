@@ -63,15 +63,19 @@ The app does not force a verdict when the model is unsure:
 
 ```
 phish-detector/
-  Front-End/
-    react-app/           React app (Vite)
+  README.md
+  .gitignore
   backend/
     lambda_function.py   Lambda handler: cache check, prediction, tiering
     feature_extraction.py
     phishing_pipeline.pkl
     requirements.txt
     Dockerfile
-    schema.sql
+    Schema.sql
+  Front-End/
+    react-app/           React app (Vite)
+      src/               Enter.jsx (URL form), results.jsx, Header.jsx, App.jsx
+  notebooks/             one notebook per model tried, plus feature extraction
 ```
 
 ## Prerequisites
@@ -95,10 +99,10 @@ DB_PASSWORD=your-password
 
 The Dockerfile copies the whole backend folder into the image, so add `.env` to both `.gitignore` and `.dockerignore` to keep the password out of your repo and your image.
 
-Create the cache table once by running `backend/schema.sql` against your Neon database, either in Neon's SQL editor or with:
+Create the cache table once by running `backend/Schema.sql` against your Neon database, either in Neon's SQL editor or with:
 
 ```
-psql "your-neon-connection-string" -f backend/schema.sql
+psql "your-neon-connection-string" -f backend/Schema.sql
 ```
 
 Build and start the backend:
@@ -129,13 +133,9 @@ npm install
 npm run dev
 ```
 
-Vite prints a local address, usually `http://localhost:5173`. The frontend needs to know where the API lives. Create `Front-End/react-app/.env` with:
+Vite prints a local address, usually `http://localhost:5173`. The API endpoint is set in the `fetch` call inside the `Enter` component in `Front-End/react-app/src`. As shipped, it calls the deployed API Gateway endpoint. If you deploy your own copy of the backend, replace that URL with yours.
 
-```
-VITE_API_URL=your-api-gateway-url
-```
-
-The local Docker container does not send CORS headers, so a browser page cannot call it directly. Use curl to test the local container, and run the frontend against the deployed API Gateway endpoint.
+The local Docker container does not send CORS headers, so a browser page cannot call it directly. Use curl to test the local container, and use the deployed endpoint for the frontend.
 
 ## Deploying
 
@@ -158,6 +158,8 @@ Then:
 ## Retraining the model
 
 The feature logic lives in `backend/feature_extraction.py`, so training and inference compute features the same way. After retraining, save the pipeline as `backend/phishing_pipeline.pkl`, rebuild the Docker image, push it to ECR, and update the Lambda to use the new image.
+
+The experiments are in `notebooks/`, with one notebook per algorithm tried (Naive Bayes, Linear SVC, Random Forest, XGBoost) and one for feature extraction.
 
 ## Limitations
 
