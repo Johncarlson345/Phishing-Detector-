@@ -3,6 +3,7 @@ import './App.css'
 import Header from './Header.jsx'
 import Enter from './Enter.jsx'
 import Results from './results.jsx'
+import LiveUpdates from './LiveUpdates.jsx'
 
 function App() {
   const [result, setResult] = useState(null)
@@ -22,6 +23,7 @@ function App() {
           <Enter onResult={setResult} />
           <Results result={result} />
         </section>
+        <LiveUpdates />
         <section className="about" id="about" aria-labelledby="about-title">
           <h2 id="about-title">How it works</h2>
           <p>

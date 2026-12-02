@@ -79,7 +79,8 @@
   line-height: 1.65;
 }
 
-.scanner {
+.scanner,
+.live-updates {
   margin-top: 24px;
   padding: clamp(20px, 4vw, 34px);
   border: 1px solid var(--line);
@@ -93,6 +94,7 @@
 }
 
 .scanner-heading h2,
+.live-updates h2,
 .about h2 {
   font-size: 1.45rem;
   font-weight: 730;
@@ -100,6 +102,7 @@
 }
 
 .scanner-heading p,
+.live-updates p,
 .about p {
   color: var(--muted);
   font-size: 0.93rem;
@@ -320,4 +323,9 @@
     padding-block: 12px;
     gap: 4px 12px;
   }
+}
+
+.live-updates ul {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
 }

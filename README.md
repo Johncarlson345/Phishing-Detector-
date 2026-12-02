@@ -172,3 +172,20 @@ The experiments are in `notebooks/`, with one notebook per algorithm tried (Naiv
 - Broaden the legitimate class with URLs from more varied sources
 - Add a feedback button so users can report wrong predictions
 - Add rate limiting and cache expiry
+
+## Live updates with Neon Realtime
+
+The app shows the latest ten entries from the public `phish_app_updates` table. Use it for public announcements. The API signs a fixed read-only query on the server, and the React client subscribes and renews the query through the Neon SDK. URL submissions and cached predictions are separate from this feed.
+
+From the repository root, authenticate and link the intended branch with the Neon CLI, then run:
+
+```bash
+npm ci
+neon deploy
+neon env pull --service postgres --service realtime
+npm run realtime:migrate
+```
+
+Keep the generated root `.env.local` private. The frontend server reads it in development and production. The browser receives the Realtime URL and a short-lived sealed query.
+
+Start the app with `npm run dev` from `Front-End/react-app` and open [localhost:5173](http://localhost:5173). Once the feed reports **Live**, run `npm run realtime:insert` from the root. The new test message should appear without a reload. For the production build, run `npm run build` and `npm start` from `Front-End/react-app` to serve the app and its sealing endpoint together. Add your hosted browser origin to the Realtime `allowedOrigins` in `neon.ts` before deploying the feature there.
